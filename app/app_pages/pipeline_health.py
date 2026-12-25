@@ -36,20 +36,13 @@ full_runs = runs[runs["n_steps"] >= 8]
 latest = (full_runs if len(full_runs) else runs).iloc[0]
 now = pd.Timestamp.now(tz=data.TZ)
 age_h = (now - latest["started_at"]).total_seconds() / 3600
-with st.grid(6, gap="medium", min_column_width=150):
+with st.grid(5, gap="medium", min_column_width=150):
     st.metric(_('รอบล่าสุด'), STATUS_TH.get(latest["run_status"], latest["run_status"]), border=True, height="stretch",
               help=f"run_id {latest['run_id']}")
     st.metric(_('เริ่มเมื่อ'), ui.th_date(latest["started_at"], with_time=True), border=True, height="stretch", help=_('เวลาไทย'))
     st.metric(_('ใช้เวลา'), _('{0:.1f} นาที').format((latest['duration_s'] or 0) / 60), border=True, height="stretch")
     st.metric(_('แถวที่โหลด'), f"{int(latest['rows_loaded'] or 0):,}", border=True, height="stretch")
     st.metric(_('DQ ไม่ผ่าน / เตือน'), f"{int(latest['dq_fails'])} / {int(latest['dq_warns'])}", border=True, height="stretch")
-    full_days = set(runs.loc[runs["n_steps"] >= 8, "started_at"].dt.date)
-    first_day = min(full_days) if full_days else now.date()
-    last_due = now.date() - pd.Timedelta(days=0 if now.hour >= 11 else 1)
-    missed = [d for d in pd.date_range(first_day, last_due, freq="D").date if d not in full_days][-30:]
-    st.metric(_('วันที่ไม่ได้รัน'), len(missed), border=True, height="stretch",
-              help=_('วันที่ไม่มีรอบเต็มเลย (นับตั้งแต่รอบแรก) · ราคาและสถานะของวันนั้นจะหายไปถาวร ส่วนข่าวและการใช้งานระบบจะดึงย้อนหลังให้เองในรอบถัดไป')
-                   + (" · " + ", ".join(ui.th_date(d) for d in missed[-5:]) if missed else ""))
 if age_h > 26:
     st.warning(_('รอบล่าสุดเก่ากว่า 26 ชั่วโมง ตรวจว่า Docker Desktop และ n8n เปิดอยู่ตอน 10:00 น.'),
                icon=":material/schedule:", title=_('อาจพลาดรอบประจำวัน'))

@@ -41,7 +41,7 @@ current state, so nobody keeps a clean, queryable history. Model Radar builds th
 | **Usage** | Vendor share of tokens on OpenRouter with a **period switch**: full history since January 2025 (weekly) or only what the daily pipeline collected; an automatic plain-language **summary** (leader per year, biggest gainer and loser, each vendor's peak) and a quarterly table; what "other models" contains; task-type shares. |
 | **News & sentiment** | Developer sentiment per vendor (30 days, with change vs the previous 30), an aspect heatmap (praise vs criticism by topic), a weekly trend with release markers, positive-vs-negative by aspect, example comments with links; news coverage per week and a searchable news feed (Hacker News, vendor blogs, press). |
 | **Model lifecycle** | Upcoming official shutdowns with recommended replacements and days left; a one-year-back / one-year-ahead timeline; models added to or removed from OpenRouter. |
-| **Pipeline health** | A Databricks-style run matrix (every run, every task, colour-coded), run list with first issue, task-level detail, data-quality results, freshness per source, missed days, and an **inventory of all data in the system** by source and store. |
+| **Pipeline health** | A Databricks-style run matrix (every run, every task, colour-coded), run list with first issue, task-level detail, data-quality results, freshness per source and an **inventory of all data in the system** by source and store. |
 
 Every number is tagged with its provenance — **Official** (vendor), **Third-party** (OpenRouter / Artificial
 Analysis) or **Derived** (calculated here) — and a metric glossary is one click away. The whole UI switches
