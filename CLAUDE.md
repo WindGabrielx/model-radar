@@ -339,6 +339,7 @@ volumes:
 | `08_lifecycle_pages` | via master | fetch 5 pages → hash → parse only if changed → `fact_lifecycle_event` |
 | `09_dq_checks` | via master | §11 checks → `ops.dq_check_result` |
 | worker job | daily 10:45 | vendor matching, sentiment/ABSA on new comments, alias mapping, value scores |
+| `supabase_keepalive` (GitHub Actions, `.github/workflows/`) | every 3 days 09:17 | one read-only query as `streamlit_ro` so the free Supabase project does not pause when the pipeline has not run; warns if the latest run is ≥ 5 days old; re-enables itself so GitHub's 60-day idle rule does not stop the schedule. Secrets: the five `SUPABASE_DB_*` reader values |
 
 Every external call: retry 3× with exponential backoff, honour `Retry-After`. A failed source marks the run `partial` and never blocks the others. Export workflows to `n8n/workflows/*.json` after each change and check exports for secrets before committing.
 

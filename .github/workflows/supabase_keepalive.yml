@@ -1,0 +1,54 @@
+# Keeps the free Supabase project from pausing (it pauses after ~7 days with no activity) when the daily
+# pipeline has not run, e.g. while the machine running n8n is off. Every 3 days: one read-only query
+# with the dashboard's streamlit_ro user (SELECT on ops only, writes nothing). Also reports how old the
+# latest pipeline run is.
+#
+# Secrets (Settings → Secrets and variables → Actions): SUPABASE_DB_HOST, SUPABASE_DB_PORT, SUPABASE_DB_NAME,
+# SUPABASE_DB_USER_READER, SUPABASE_DB_PASSWORD_READER — the same values as .env.
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: "17 2 */3 * *"     # 02:17 UTC every 3rd day (09:17 Bangkok); at most 4 days apart across month ends
+  workflow_dispatch:
+
+permissions:
+  actions: write               # only to re-enable this workflow (see the last step)
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query Supabase (read-only)
+        env:
+          PGHOST: ${{ secrets.SUPABASE_DB_HOST }}
+          PGPORT: ${{ secrets.SUPABASE_DB_PORT }}
+          PGDATABASE: ${{ secrets.SUPABASE_DB_NAME }}
+          PGUSER: ${{ secrets.SUPABASE_DB_USER_READER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD_READER }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "20"
+        run: |
+          for i in 1 2 3; do
+            if out=$(psql -X -At -v ON_ERROR_STOP=1 -c "SELECT coalesce(to_char(max(started_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), 'none'),
+                                                               coalesce(extract(day FROM now() - max(started_at))::int, -1)
+                                                        FROM ops.pipeline_run_log"); then
+              last=${out%%|*}; days=${out##*|}
+              echo "Supabase reachable. Latest pipeline run: ${last} UTC (${days} days ago)."
+              if [ "$days" -ge 5 ]; then echo "::warning::The daily pipeline has not run for ${days} days; the dashboard shows data from ${last} UTC."; fi
+              exit 0
+            fi
+            echo "Attempt $i failed; retrying in $((i * 20)) s"; sleep $((i * 20))
+          done
+          echo "::error::Could not reach Supabase. If the project is already paused, restore it in the Supabase dashboard."
+          exit 1
+
+      # GitHub turns off scheduled workflows after 60 days without repository activity. Re-enabling this
+      # workflow through the API on every run keeps the schedule alive without making commits.
+      - name: Keep this schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase_keepalive.yml/enable"
