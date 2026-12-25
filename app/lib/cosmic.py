@@ -155,6 +155,8 @@ _DARK = """
 def apply() -> None:
     """Inject the stylesheet. The nebula and hero art only in dark mode (light mode keeps the plain theme)."""
     css = _BASE
-    if st.context.theme.type == "dark":
+    # theme.type can be None before the browser has reported its theme (seen on Community Cloud): treat
+    # unknown as dark, the app's look, and skip the photos only when the viewer is known to be in light mode.
+    if st.context.theme.type != "light":
         css += _DARK.replace("{bg}", _BG)
     st.html(f"<style>{css}</style>")
