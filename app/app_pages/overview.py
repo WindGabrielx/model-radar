@@ -29,7 +29,7 @@ upcoming = life[(life["event_type"] == "retired") & (life["source_type"] == "off
                 ].sort_values("event_date")
 
 with st.grid(4, gap="medium", min_column_width=220):
-    with st.container(border=True, height="stretch"):
+    with st.container(border=True, height="stretch", key="glow-kpi-1"):
         if not scored.empty:
             best = scored.loc[scored["quality"].idxmax()]
             st.metric(_('คุณภาพสูงสุด'), ui.num(best["quality"]),
@@ -38,7 +38,7 @@ with st.grid(4, gap="medium", min_column_width=220):
             st.markdown(f"{ui.short_name(best['model_name'])} {ui.vendor_badge(best['vendor_name'])}")
         else:
             st.metric(_('คุณภาพสูงสุด'), "–")
-    with st.container(border=True, height="stretch"):
+    with st.container(border=True, height="stretch", key="glow-kpi-2"):
         val = scored[scored["value_score"].notna()]
         if not val.empty:
             v = val.loc[val["value_score"].idxmax()]
@@ -49,7 +49,7 @@ with st.grid(4, gap="medium", min_column_width=220):
             st.caption(_('ราคา {0} ต่อ 1M tokens').format(ui.money(v['blended_price_per_m'])))
         else:
             st.metric(_('คุ้มค่าที่สุด'), "–")
-    with st.container(border=True, height="stretch"):
+    with st.container(border=True, height="stretch", key="glow-kpi-3"):
         top = priced[priced["tier"] == "top"]
         if not top.empty:
             c = top.loc[top["blended_price_per_m"].idxmin()]
@@ -59,7 +59,7 @@ with st.grid(4, gap="medium", min_column_width=220):
             st.markdown(f"{ui.short_name(c['model_name'])} {ui.vendor_badge(c['vendor_name'])}")
         else:
             st.metric(_('รุ่นท็อปที่ถูกที่สุด'), "–")
-    with st.container(border=True, height="stretch"):
+    with st.container(border=True, height="stretch", key="glow-kpi-4"):
         if not upcoming.empty:
             n = upcoming.iloc[0]
             days = (n["event_date"] - today).days

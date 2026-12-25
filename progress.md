@@ -133,8 +133,14 @@ cd app && streamlit run streamlit_app.py   # http://localhost:8501
 2. Label the 300 comments in the labelling app, then `python scripts/eval_sentiment.py`.
 3. GDELT: every call has returned 429 since 2026-11-23, even a single small request (blocked per IP on GDELT's side, not our rate).
    Decide: keep as is / show 429 as "rate-limited" instead of a failure / drop the step. Other sources are unaffected.
-4. **Model comparison page** (planned 2026-11-25; mockup drafted, not built yet): see the plan below.
-   Uses `mart.v_model_status`: never suggest a retired model, label retiring ones.
+4. **Model comparison page**: first version built 2026-12-25 as "เลือกโมเดลตามงาน" (`app/app_pages/compare.py`,
+   migrations 016–017, `seed/task_evidence.csv`, §7 Task fit). Local only, not pushed yet. Offers only tasks with ≥ 3
+   rankable models (now coding, agents, analysis, specialist documents); bulk data and chat / writing have no quality
+   benchmark, image generation has too few current models with a Design Arena score. Still to do: monthly workload
+   and budget inputs from the plan below; backfill `fact_benchmark_score` from MongoDB once Atlas is reachable
+   (`python scripts/backfill_benchmark_scores.py`; local spool already loaded for 24–27 Nov and 3 Dec).
+   Sentiment: v0.1 reads tone, not satisfaction (≈1 in 3 sampled "negative" comments were negative about a vendor);
+   the news page now says so and lists the threads that drive each score (migration 018). Fix in v0.2.
 5. Tests (`tests/`), then the event-study analysis (§9.3).
 
 ## Plan: model comparison page ("เทียบโมเดล")

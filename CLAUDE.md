@@ -217,6 +217,8 @@ Core tables (minimum; migrations in `supabase/migrations/`):
 | `core.fact_benchmark_snapshot` | (snapshot_date, source, model_permaslug) | model_id, intelligence_index, coding_index, agentic_index, extra jsonb |
 | `core.fact_task_share` | (as_of, task_tag) | name, macro_category, usage_share, token_share, top_models jsonb |
 | `core.fact_lifecycle_event` | (vendor_id, model_api_name, event_type, event_date) | model_id, announced_date, replacement, source_url, source_type (`official`/`derived`) |
+| `core.fact_benchmark_score` | (snapshot_date, source, model_permaslug, benchmark, display_name) | model_id, score (AA index / Design Arena Elo / OpenRouter accuracy 0–1), win_rate, sample_size, score_stddev, cost_per_task, measured_at, extra jsonb — every `/benchmarks` source, long format |
+| `core.dim_task_evidence` | (task_id, source, benchmark) | role (`primary`/`supporting`/`usage`/`opinion`), task_order, evidence (`strong`/`medium`/`weak`) — loaded from `seed/task_evidence.csv` |
 | `core.model_override` | model_id | status, retire_date, replacement, note (loaded from `seed/model_overrides.csv`) |
 | `core.fact_news_item` | news_id | source (`hn`/`rss_openai`/`rss_deepmind`/`gdelt`), title, url, published_at, points, num_comments |
 | `core.bridge_news_vendor` | (news_id, vendor_id) | match_rule |
@@ -228,7 +230,7 @@ Core tables (minimum; migrations in `supabase/migrations/`):
 Event types for `fact_lifecycle_event`: `released`, `deprecated`, `retired`, `price_change`, `first_seen_openrouter`, `removed_from_openrouter`.
 
 Mart views (Streamlit reads only these):
-`mart.v_model_current`, `mart.v_model_status`, `mart.v_price_history`, `mart.v_value_score`, `mart.v_speed_current`, `mart.v_usage_vendor_daily`, `mart.v_task_share_latest`, `mart.v_news_latest`, `mart.v_sentiment_weekly`, `mart.v_lifecycle_timeline`, `mart.v_pipeline_health`.
+`mart.v_model_current`, `mart.v_model_status`, `mart.v_price_history`, `mart.v_value_score`, `mart.v_speed_current`, `mart.v_usage_vendor_daily`, `mart.v_task_share_latest`, `mart.v_news_latest`, `mart.v_sentiment_weekly`, `mart.v_lifecycle_timeline`, `mart.v_pipeline_health`, `mart.v_task_evidence`, `mart.v_task_benchmark`, `mart.v_task_benchmark_history`, `mart.v_task_fit`, `mart.v_task_usage`.
 
 ---
 
@@ -240,7 +242,7 @@ Mart views (Streamlit reads only these):
 | **Reference price** | Vendor's own standard endpoint on OpenRouter (`/endpoints`, provider name = vendor, no `/flex`-style variant; Google prefers AI Studio) → else median across providers → else the `/models` headline price. Never the cheapest host (often quantised). Headline price kept as `list_*` | third-party, derived |
 | **Blended price** | `(3 × input + 1 × output) / 4` per 1M tokens, on the reference price | derived |
 | Batch price | prices of the `:batch` variant | third-party |
-| **Quality** | `intelligence_index` from OpenRouter `/benchmarks` (Artificial Analysis source) | third-party |
+| **Quality** | `intelligence_index` from OpenRouter `/benchmarks` (Artificial Analysis source). Design Arena and OpenRouter's own evals from the same endpoint feed only **Task fit** | third-party |
 | **Speed** | throughput p50 (tok/s) and latency p50 (ms) from `/endpoints`; a model's speed = **median across its providers** of p50 | third-party |
 | Speed stability | p99 ÷ p50 latency | derived |
 | **Value score** | `quality / blended_price` (points per USD), reference price. Heavy-tailed: charts use a log scale; compare within a tier | derived |
@@ -248,6 +250,7 @@ Mart views (Streamlit reads only these):
 | **Usage share** | model (or vendor) `total_tokens` ÷ sum of all rows that day incl. `other` | third-party, derived share |
 | Price change | any day where input or output price differs from the previous snapshot → `price_change` event | derived |
 | **Model status** | retire date = earliest **firm** official shutdown (tentative "not sooner than" dates excluded) or OpenRouter `expiration_date`, whichever is first (a manual override wins). `retired` if that date has passed or the model left OpenRouter; `retiring` if within 30 days; else `active`. Retired models are hidden by default; retiring ones carry "closes <date>" after the name | official, derived |
+| **Task fit** | per task in `seed/task_evidence.csv`: each model's percentile (`percent_rank`, 0–100) on each **primary** benchmark among the 5 vendors' non-retired models, averaged over the primary benchmarks it has. Ranked only with ≥ half the primary benchmarks and ≥ 3 models per benchmark. Design Arena variants of one model: the one with the most matches. OpenRouter accuracy shown with a 95% margin (`1.96·√(p(1−p)/n)`); overlapping top models are labelled a tie. A task is offered only with ≥ 3 rankable models; the others are listed with the reason and return by themselves. Robustness shown beside every top pick: rank N of M per benchmark, leave-one-benchmark-out, the ranking re-computed for every stored snapshot (`mart.v_task_benchmark_history`), and a head-to-head of any 2 models that calls a winner only beyond the margin (OpenRouter ±95% overlap, Design Arena < 25 Elo, AA ≤ 2 points = close); a warning names the most consistent model when the #1 fails these checks. Price, speed, usage and sentiment are shown beside it, never folded in | third-party, derived |
 | Sentiment score | mean of polarity (+1 / 0 / −1, `mixed` = 0) over comments in the window, per vendor (and per aspect) | derived (ML) |
 
 Always show composite scores **together with** the per-dimension values. Never show the composite alone.
@@ -296,7 +299,7 @@ The dashboard is read-only; labelling needs writes, so it is a **separate Stream
 1. **ABSA + sentiment trend** — per vendor and aspect over time (§8).
 2. **Value score + sensitivity** — interactive weights; show how rankings change as weights move (rank stability chart).
 3. **Event study** — sentiment and usage share N days before vs after a `released` / `price_change` event (interrupted time series, with confidence intervals).
-4. **Recommender (optional)** — user enters task type, monthly budget and speed need → top 3 models with the numbers that justify each.
+4. **Recommender** — first version built as "Pick a model by task" (§7 Task fit, `app_pages/compare.py`): task → top 3 models with the benchmarks that justify each. Still to add: monthly budget and speed need as inputs.
 
 ---
 
@@ -360,15 +363,16 @@ Every external call: retry 3× with exponential backoff, honour `Retry-After`. A
 
 ## 12. Streamlit app
 
-Built with the official Streamlit agent skill (`streamlit skills` installs it into `.claude/skills/`; add those symlinks to `.gitignore`). Follow it: native widgets, theme in `.streamlit/config.toml`, no custom CSS, Material icons, `alt=` on charts and tables. One agreed exception: the animated radar logo on Overview (`ui.radar_header`, scoped `amt-*` classes, respects reduced motion).
+Built with the official Streamlit agent skill (`streamlit skills` installs it into `.claude/skills/`; add those symlinks to `.gitignore`). Follow it: native widgets, theme in `.streamlit/config.toml`, no custom CSS, Material icons, `alt=` on charts and tables. Agreed exceptions: (1) the animated radar logo on Overview (`ui.radar_header`, scoped `amt-*` classes, respects reduced motion); (2) the "Cosmic" theme layer in `app/lib/cosmic.py` — the author's space photos in `app/static/bg/` (served with `server.enableStaticServing`; dark mode only): a nebula behind every page under a dark veil that deepens to ~88% where the data sits, the starry sky in the sidebar, two slow shooting stars behind the content (CSS pseudo-elements, off for reduced motion), and the planet horizon on the Overview header only (`st-key-cosmic-hero`); expanders get a glass panel, a gradient on primary buttons and the active sidebar link, and a glow only on keyed key cards (`st-key-glow-*`: Overview KPIs, the top 3 task picks). Charts keep the distinct vendor colours from `config.toml`.
 
 Pages / tabs (prototype in `app/`):
 1. **Overview** — KPI cards, flagship comparison table (price, quality, speed, value, usage share, sentiment, 30-day price sparkline).
 2. **Price & value** — full lineup per vendor (normal / batch toggle), quality vs price scatter (log price), value ranking, weight sliders + rank-stability chart.
-3. **Usage** — vendor token share over time, task-type shares.
-4. **News & sentiment** — sentiment by vendor and aspect, trend, news feed with source links.
-5. **Lifecycle** — release timeline, upcoming retirements (official), models removed from OpenRouter.
-6. **Pipeline health** — freshness per source, rows per day, DQ results.
+3. **Pick a model by task** — choose a task → top 3 with the benchmarks behind each, best per vendor, all scored models, usage on OpenRouter, opinion as context (§7 Task fit).
+4. **Usage** — vendor token share over time, task-type shares.
+5. **News & sentiment** — sentiment by vendor and aspect, trend, news feed with source links.
+6. **Lifecycle** — release timeline, upcoming retirements (official), models removed from OpenRouter.
+7. **Pipeline health** — freshness per source, rows per day, DQ results.
 
 Rules: read only `mart.*` via `st.connection(..., type="sql")` with the `streamlit_ro` user; cache with `ttl=3600`; show "last updated" and the OpenRouter attribution line; mark every value as official / third-party / derived; display times in Asia/Bangkok; never call external APIs from Streamlit.
 

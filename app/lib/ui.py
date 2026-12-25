@@ -74,26 +74,26 @@ _RADAR = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="4
 @media (prefers-reduced-motion: reduce) { .sweep, .blip { animation: none; } .blip { opacity: 1; } }
 </style>
 <defs><linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
-<stop offset="0" stop-color="#7FA6F5" stop-opacity="0"/><stop offset="1" stop-color="#7FA6F5" stop-opacity=".55"/>
+<stop offset="0" stop-color="#8B6CFF" stop-opacity="0"/><stop offset="1" stop-color="#8B6CFF" stop-opacity=".55"/>
 </linearGradient></defs>
-<circle cx="24" cy="24" r="21" fill="none" stroke="#7F8AA0" stroke-width="2.4"/>
-<circle cx="24" cy="24" r="14" fill="none" stroke="#7F8AA0" stroke-opacity=".45" stroke-width="1.2"/>
-<circle cx="24" cy="24" r="7" fill="none" stroke="#7F8AA0" stroke-opacity=".45" stroke-width="1.2"/>
-<path d="M24 3v42M3 24h42" stroke="#7F8AA0" stroke-opacity=".25" stroke-width="1"/>
+<circle cx="24" cy="24" r="21" fill="none" stroke="#8B6CFF" stroke-width="2.4"/>
+<circle cx="24" cy="24" r="14" fill="none" stroke="#8B6CFF" stroke-opacity=".45" stroke-width="1.2"/>
+<circle cx="24" cy="24" r="7" fill="none" stroke="#8B6CFF" stroke-opacity=".45" stroke-width="1.2"/>
+<path d="M24 3v42M3 24h42" stroke="#8B6CFF" stroke-opacity=".25" stroke-width="1"/>
 <g class="sweep"><path d="M24 24 L24 3 A21 21 0 0 1 42.2 13.5 Z" fill="url(#beam)"/>
-<path d="M24 24 L42.2 13.5" stroke="#7FA6F5" stroke-width="2" stroke-linecap="round"/></g>
-<circle class="blip" style="animation-delay:.35s" cx="33" cy="12" r="2.4" fill="#E07A52"/>
-<circle class="blip" style="animation-delay:1.0s" cx="38" cy="30" r="2.4" fill="#8B6CF0"/>
-<circle class="blip" style="animation-delay:1.65s" cx="22" cy="36" r="2.4" fill="#4E8BF5"/>
-<circle class="blip" style="animation-delay:2.2s" cx="11" cy="27" r="2.4" fill="#22B47D"/>
-<circle class="blip" style="animation-delay:2.75s" cx="15" cy="13" r="2.4" fill="#A3AEC2"/>
-<circle cx="24" cy="24" r="2.6" fill="#7FA6F5"/>
+<path d="M24 24 L42.2 13.5" stroke="#8B6CFF" stroke-width="2" stroke-linecap="round"/></g>
+<circle class="blip" style="animation-delay:.35s" cx="33" cy="12" r="2.4" fill="#F58A5C"/>
+<circle class="blip" style="animation-delay:1.0s" cx="38" cy="30" r="2.4" fill="#A78BFA"/>
+<circle class="blip" style="animation-delay:1.65s" cx="22" cy="36" r="2.4" fill="#60A5FA"/>
+<circle class="blip" style="animation-delay:2.2s" cx="11" cy="27" r="2.4" fill="#34D399"/>
+<circle class="blip" style="animation-delay:2.75s" cx="15" cy="13" r="2.4" fill="#B6BEDA"/>
+<circle cx="24" cy="24" r="2.6" fill="#B9AEFF"/>
 </svg>"""
 
 
 BRANDS_DIR = Path(__file__).resolve().parents[1] / "static" / "brands"
 BRAND_FILE = {"Anthropic": "anthropic", "DeepSeek": "deepseek", "Google": "google", "OpenAI": "openai", "xAI": "xai"}
-BRAND_HEX = {"Anthropic": "#E07A52", "DeepSeek": "#8B6CF0", "Google": "#4E8BF5", "OpenAI": "#22B47D", "xAI": "#A3AEC2"}
+BRAND_HEX = {"Anthropic": "#F58A5C", "DeepSeek": "#A78BFA", "Google": "#60A5FA", "OpenAI": "#34D399", "xAI": "#B6BEDA"}
 
 
 def _brand_icon(vendor: str, x: float, y: float, size: float, opacity: float) -> str | None:
@@ -130,7 +130,13 @@ def _brand_strip() -> str:
 
 
 def radar_header(title: str, lede: str) -> None:
-    """Overview header: animated radar logo + title, with a faint brand strip on the right."""
+    """Overview header: animated radar logo + title, with a faint brand strip on the right. The keyed container
+    carries the star field and planet horizon in dark mode (lib/cosmic.py)."""
+    with st.container(key="cosmic-hero"):
+        _radar_header_body(title, lede)
+
+
+def _radar_header_body(title: str, lede: str) -> None:
     left, right = st.columns([3, 2], vertical_alignment="center")
     with left:
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):

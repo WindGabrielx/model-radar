@@ -1,11 +1,16 @@
 """AI Model Tracker — Streamlit entrypoint (TH/EN UI). Run: cd app && streamlit run streamlit_app.py"""
+from pathlib import Path
+
 import streamlit as st
 
 from lib.i18n import LANGS, _
 
-from lib import data, ui
+from lib import cosmic, data, ui
 
 st.set_page_config(page_title="AI model tracker", page_icon=":material/radar:", layout="wide")
+# Wordmark in the dark sidebar rail; the radar mark alone when the sidebar is collapsed.
+st.logo(str(Path(__file__).parent / "static" / "logo.svg"), size="large", icon_image=":material/radar:")
+cosmic.apply()   # nebula background, hero art, selective glow (lib/cosmic.py; CLAUDE.md §12 exception)
 
 # Language first: page titles below are translated, so the switch must be read before st.navigation.
 # One language at a time (single-select); ?lang=EN in the URL opens the English version.
@@ -17,6 +22,7 @@ pages = {
     _('เปรียบเทียบ'): [
         st.Page("app_pages/overview.py", title=_('ภาพรวม'), icon=":material/space_dashboard:", default=True),
         st.Page("app_pages/price_value.py", title=_('ราคาและความคุ้มค่า'), icon=":material/payments:"),
+        st.Page("app_pages/compare.py", title=_('เลือกโมเดลตามงาน'), icon=":material/rule:"),
         st.Page("app_pages/usage.py", title=_('การใช้งาน'), icon=":material/stacked_line_chart:"),
     ],
     _('ติดตาม'): [
@@ -25,7 +31,7 @@ pages = {
         st.Page("app_pages/pipeline_health.py", title=_('สถานะระบบดึงข้อมูล'), icon=":material/monitor_heart:"),
     ],
 }
-pg = st.navigation(pages, position="top")
+pg = st.navigation(pages, position="sidebar")
 st.session_state["_page"] = pg.url_path or "overview"
 
 # Global filters live in the entrypoint so their state carries across pages.

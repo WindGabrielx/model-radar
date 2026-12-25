@@ -265,3 +265,55 @@ def usage_vendor_quarterly() -> pd.DataFrame:
     for c in ["total_tokens", "token_share"]:
         df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
     return df
+
+
+# ------------------------------------------------------------------ task fit ("which model for which task", §7)
+def task_evidence() -> pd.DataFrame:
+    return query("SELECT * FROM mart.v_task_evidence ORDER BY task_order, role, source, benchmark")
+
+
+def task_benchmark() -> pd.DataFrame:
+    """Quality evidence per task x model x benchmark (models still available), with percentile within the benchmark."""
+    df = query("""SELECT b.*, v.vendor_name FROM mart.v_task_benchmark b JOIN mart.v_vendor v USING (vendor_id)""")
+    for c in ["score", "win_rate", "pct", "score_stddev", "cost_per_task"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+    return df
+
+
+def task_benchmark_all() -> pd.DataFrame:
+    """The same benchmarks incl. retired models, for tasks where few available models have a score."""
+    df = query("""SELECT e.task_id, e.role, b.*, v.vendor_name
+                  FROM mart.v_task_evidence e
+                  JOIN mart.v_benchmark_score_latest b ON b.source = e.source AND b.benchmark = e.benchmark
+                  JOIN mart.v_vendor v USING (vendor_id)
+                  WHERE e.role IN ('primary', 'supporting')""")
+    for c in ["score", "win_rate"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+    return df
+
+
+def task_fit() -> pd.DataFrame:
+    df = query("SELECT * FROM mart.v_task_fit")
+    df["fit_score"] = pd.to_numeric(df["fit_score"], errors="coerce").astype("float64")
+    return df
+
+
+def task_usage() -> pd.DataFrame:
+    df = query("""SELECT u.*, v.vendor_name FROM mart.v_task_usage u JOIN mart.v_vendor v USING (vendor_id)""")
+    df["task_usage_share"] = pd.to_numeric(df["task_usage_share"], errors="coerce").astype("float64")
+    return df
+
+
+def sentiment_story_30d() -> pd.DataFrame:
+    df = query("SELECT * FROM mart.v_sentiment_story_30d")
+    for c in ["score", "share_of_vendor"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+    return df
+
+
+def task_benchmark_history() -> pd.DataFrame:
+    """Primary-benchmark percentile per task x model for every stored snapshot (is a recommendation stable?)."""
+    df = query("SELECT * FROM mart.v_task_benchmark_history")
+    for c in ["score", "pct"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
+    return df

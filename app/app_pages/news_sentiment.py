@@ -28,6 +28,8 @@ if macro.empty:
 else:
     eval_tag = (":green-badge[:material/fact_check: " + _('วัดผลแล้ว') + f" F1 {float(macro['f1'].iloc[0]):.2f}]")
 ui.provenance("derived", note=eval_tag + " " + _('จากคอมเมนต์ Hacker News ให้คะแนนด้วยโมเดลในเครื่อง · −1 = ลบทั้งหมด, +1 = บวกทั้งหมด'))
+st.caption(_('คะแนนนี้วัด**น้ำเสียง**ของคอมเมนต์ ไม่ใช่ความพอใจต่อโมเดลโดยตรง · คอมเมนต์ HN ส่วนใหญ่เป็นการโต้แย้งเชิงเทคนิคและคำถาม '
+             'ซึ่งโมเดลมักอ่านเป็นลบ คะแนนจึงติดลบแทบทุกค่าย ให้ใช้เทียบค่ายกันเองหรือเทียบกับเดือนก่อน และดูว่ากระทู้ไหนดึงคะแนนในหัวข้อ "กระทู้ที่มีผลต่อคะแนนมากที่สุด"'))
 
 win = data.sentiment_vendor_window()
 win = win[win["vendor_name"].isin(vendors)]
@@ -45,6 +47,22 @@ else:
                           delta_description=_('เทียบ 30 วันก่อนหน้า') if delta is not None else None)
                 st.markdown(f"{ui.vendor_badge(r['vendor_name'])} · " +
                             _('{0:,} คอมเมนต์').format(int(r["n_30d"] or 0)))
+
+    # A handful of large threads can carry most of a vendor's comments (a research result, an account ban, an IPO):
+    # list them so the score is read in context.
+    stories = data.sentiment_story_30d()
+    stories = stories[stories["vendor_name"].isin(vendors)]
+    with st.expander(_('กระทู้ที่มีผลต่อคะแนนมากที่สุด'), icon=":material/forum:"):
+        st.caption(_('5 กระทู้ที่มีคอมเมนต์มากที่สุดของแต่ละค่ายใน 30 วันล่าสุด · ถ้ากระทู้เดียวมีสัดส่วนสูง คะแนนของค่ายนั้นสะท้อนเรื่องในกระทู้นั้นเป็นหลัก ซึ่งอาจไม่เกี่ยวกับคุณภาพโมเดล'))
+        top_st = (stories.sort_values("n", ascending=False).groupby("vendor_name", group_keys=False).head(5)
+                  .sort_values(["vendor_name", "n"], ascending=[True, False]))
+        st.dataframe(top_st.assign(vendor_name=ui.as_list(top_st["vendor_name"]))
+                     [["vendor_name", "story_title", "n", "share_of_vendor", "score"]],
+                     hide_index=True, width="stretch",
+                     column_config={"vendor_name": ui.vendor_column(), "story_title": _('กระทู้'),
+                                    "n": st.column_config.NumberColumn(_('คอมเมนต์'), format="%d"),
+                                    "share_of_vendor": st.column_config.NumberColumn(_('สัดส่วนของค่าย'), format="percent"),
+                                    "score": st.column_config.NumberColumn(_('คะแนน'), format="%+.2f")})
 
     asp = data.sentiment_aspect_30d()
     asp = asp[asp["vendor_name"].isin(vendors)].assign(aspect_th=lambda df: df["aspect"].map(ASPECT_TH))
