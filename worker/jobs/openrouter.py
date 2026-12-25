@@ -273,6 +273,52 @@ def or_benchmarks(conn, run_id: str, raw: RawStore, res: JobResult) -> None:
                       "citation": citation}
     res.rows_loaded += upsert(cur, "core.fact_benchmark_snapshot", list(rows.values()),
                               ["snapshot_date", "source", "model_permaslug"])
+    # Every source and benchmark, one row each, for the task-fit page (§7 "Task fit", migration 016)
+    upsert(cur, "core.fact_benchmark_score", benchmark_score_rows(payload, today_utc(), amap),
+           ["snapshot_date", "source", "model_permaslug", "benchmark", "display_name"])
+
+
+def _num(v):
+    try:
+        return None if v is None or v == "" else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def benchmark_score_rows(payload: dict, snapshot_date, amap: dict) -> list[dict]:
+    """/benchmarks → long rows (model x benchmark) for the 5 vendors. Also used to backfill from raw."""
+    out = []
+    for r in payload.get("data") or []:
+        slug, src = r.get("model_permaslug"), r.get("source")
+        if not slug or not vendor_for_model_id(slug):
+            continue
+        base = {"snapshot_date": snapshot_date, "source": src, "model_permaslug": slug,
+                "model_id": amap.get(slug), "display_name": r.get("display_name") or "", "win_rate": None,
+                "sample_size": None, "score_stddev": None, "cost_per_task": None, "measured_at": None,
+                "extra": None}
+        if src == "artificial-analysis":
+            for k, v in r.items():
+                if k.endswith("_index") and _num(v) is not None:
+                    out.append({**base, "benchmark": k, "score": _num(v)})
+        elif src == "design-arena" and r.get("category") and _num(r.get("elo")) is not None:
+            ts = r.get("tournament_stats") or {}
+            out.append({**base, "benchmark": r["category"], "score": _num(r["elo"]),
+                        "win_rate": _num(r.get("win_rate")), "sample_size": ts.get("total"),
+                        "extra": {"arena": r.get("arena"), "tournament_stats": ts,
+                                  "avg_generation_time_ms": r.get("avg_generation_time_ms")}})
+        elif src == "openrouter" and r.get("benchmark_type"):
+            score = _num(r.get("accuracy"))
+            if score is None:
+                score = _num(r.get("primary_score"))
+            if score is None:
+                continue
+            out.append({**base, "benchmark": r["benchmark_type"], "score": score,
+                        "sample_size": r.get("total_tasks"), "score_stddev": _num(r.get("accuracy_stddev")),
+                        "cost_per_task": _num(r.get("avg_cost_per_task")),
+                        "measured_at": r.get("last_run_timestamp"),
+                        "extra": {k: r.get(k) for k in ("primary_metric", "search_engine", "search_surface")
+                                  if r.get(k) is not None} or None})
+    return out
 
 
 def or_tasks(conn, run_id: str, raw: RawStore, res: JobResult) -> None:

@@ -4,6 +4,7 @@ A parse that returns 0 rows or sees a changed header is a DQ fail; previous even
 """
 from __future__ import annotations
 
+import html
 import re
 from datetime import date, datetime
 
@@ -107,17 +108,26 @@ def parse_openai(text: str, url: str) -> list[dict]:
     return out
 
 
-def parse_google(text: str, url: str) -> list[dict]:
-    """Markdoc {% table %} blocks: header bullets, then rows separated by ---."""
-    out, seen_header = [], False
+def _google_tables(text: str):
+    """Yield (cells, start) per table. Two layouts seen: Markdoc {% table %} blocks (header bullets, rows split by
+    ---) and, since Dec 2026, HTML <table> markup escaped inside the Markdown (&lt;table&gt;)."""
     for m in re.finditer(r"\{% table %\}(.*?)\{% /table %\}", text, re.S):
-        block = m.group(1)
+        parts = re.split(r"\n\s*---\s*\n", m.group(1))
+        yield [[_clean(c) for c in re.findall(r"^\s*\*\s?(.*)$", p, re.M)] for p in parts], m.start()
+    for m in re.finditer(r"<table>(.*?)</table>", text, re.S):
+        rows = re.findall(r"<tr>(.*?)</tr>", m.group(1), re.S)
+        yield [[_clean(re.sub(r"<[^>]+>", "", c)) for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", r, re.S)]
+               for r in rows], m.start()
+
+
+def parse_google(text: str, url: str) -> list[dict]:
+    out, seen_header = [], False
+    text = html.unescape(text)
+    for cells, start in _google_tables(text):
         # Tables under a "### Deprecated models/agents" heading list models that are already shut down
         # (firm dates). Tables in the main sections give the *earliest possible* shutdown date (tentative).
-        headings = re.findall(r"^(#{2,3}) (.+)$", text[:m.start()], re.M)
+        headings = re.findall(r"^(#{2,3}) (.+)$", text[:start], re.M)
         shut_down = bool(headings) and headings[-1][0] == "###" and "deprecated" in headings[-1][1].lower()
-        parts = [p for p in re.split(r"\n\s*---\s*\n", block)]
-        cells = [[_clean(c) for c in re.findall(r"^\s*\*\s?(.*)$", p, re.M)] for p in parts]
         if not cells or [c.lower() for c in cells[0]] != EXPECTED_HEADERS["lifecycle_google"]:
             continue
         seen_header = True

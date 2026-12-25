@@ -75,6 +75,16 @@ def load_seeds(conn) -> None:
             if orows:
                 upsert(cur, "core.model_override", orows, ["model_id"])
         print(f"seeded {len(orows)} model overrides")
+    # Which benchmark / usage tag / sentiment aspect counts as evidence for which task (§7 "Task fit").
+    # The file is the full list: a line removed from it is removed from the table.
+    evidence = ROOT / "seed" / "task_evidence.csv"
+    if evidence.exists():
+        with open(evidence, encoding="utf-8") as fh:
+            erows = [{**r, "task_order": int(r["task_order"])} for r in csv.DictReader(fh) if r.get("task_id")]
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM core.dim_task_evidence")
+            upsert(cur, "core.dim_task_evidence", erows, ["task_id", "source", "benchmark"])
+        print(f"seeded {len(erows)} task evidence rows")
     conn.commit()
     print(f"seeded {len(rows)} vendors")
 
