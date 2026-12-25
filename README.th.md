@@ -78,6 +78,8 @@ dashboard Streamlit สองภาษา (ไทย / อังกฤษ): ค�
 | ![Overview](docs/images/overview.png) | ![Flagships](docs/images/overview_flagships.png) |
 | **ราคาและความคุ้มค่า** — คุณภาพเทียบราคา, อันดับ, ปรับน้ำหนัก | **ความนิ่งของอันดับ, รายการโมเดล, ประวัติราคา** |
 | ![Price and value](docs/images/price_value.png) | ![Ranking](docs/images/price_value_ranking.png) |
+| **เลือกโมเดลตามงาน** — 3 อันดับแรกพร้อม benchmark และอันดับที่อ้างอิง | **ผลนี้เชื่อได้แค่ไหน** — การตรวจซ้ำ, อันดับของแต่ละค่าย, เทียบ 2 โมเดล |
+| ![Pick a model by task](docs/images/compare.png) | ![Task fit evidence](docs/images/compare_evidence.png) |
 | **การใช้งาน** — สรุปอัตโนมัติและตารางรายไตรมาส (ตั้งแต่ ม.ค. 2025) | **การใช้งาน** — สลับเป็นช่วงที่ pipeline เริ่มรัน |
 | ![Usage summary](docs/images/usage_summary.png) | ![Usage since pipeline](docs/images/usage_since_pipeline.png) |
 | **ข่าวและความเห็น** — คะแนนแต่ละเจ้า, heatmap หัวข้อ, ตัวอย่างความเห็น | **วงจรชีวิตโมเดล** — โมเดลที่ใกล้ปิดใช้งาน |

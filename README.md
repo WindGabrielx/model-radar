@@ -81,6 +81,8 @@ only and never touches the databases, so the dashboard stays read-only.
 | ![Overview](docs/images/overview.png) | ![Flagships](docs/images/overview_flagships.png) |
 | **Price & value** — quality vs price, value ranking, weights | **Rank stability, full lineup, price history** |
 | ![Price and value](docs/images/price_value.png) | ![Ranking](docs/images/price_value_ranking.png) |
+| **Pick a model by task** — top 3 with the benchmarks and rank behind each | **How far can you trust it** — re-checks, rank per vendor, head-to-head |
+| ![Pick a model by task](docs/images/compare.png) | ![Task fit evidence](docs/images/compare_evidence.png) |
 | **Usage** — automatic summary and quarterly table (since Jan 2025) | **Usage** — period switch: since the pipeline started |
 | ![Usage summary](docs/images/usage_summary.png) | ![Usage since pipeline](docs/images/usage_since_pipeline.png) |
 | **News & sentiment** — vendor scores, aspect heatmap, example comments | **Model lifecycle** — upcoming shutdowns |
