@@ -144,10 +144,6 @@ def per_aspect_flat(per_aspect: dict, i: int):
 
 def sentiment(conn, run_id: str, raw: RawStore, res: JobResult, limit: int | None = None,
               rescore: bool = False) -> None:
-    if raw.mode != "mongo":
-        res.status = "skipped"
-        res.notes.append("MongoDB unreachable: comments are read from raw_comments")
-        return
     cur = conn.cursor()
     done = set()
     if not rescore:
@@ -159,7 +155,9 @@ def sentiment(conn, run_id: str, raw: RawStore, res: JobResult, limit: int | Non
     story_vendors = dict(cur.fetchall())
 
     todo = []
-    for d in raw.db.raw_comments.find({"source": "hn_comments"}, {"payload": 1, "_id": 0}):
+    if raw.mode != "mongo":
+        res.notes.append(f"raw from {raw.mode} (this run's comments only)")
+    for d in raw.iter_docs("raw_comments", "hn_comments"):
         p = d.get("payload") or {}
         if p.get("comment_id") in done:
             continue

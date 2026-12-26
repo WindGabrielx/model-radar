@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "0 3 * * *"        # 03:00 UTC = 10:00 Asia/Bangkok
   workflow_dispatch:
+    inputs:
+      news_days:
+        description: "Re-fetch Hacker News / GDELT for this many days (0 = normal catch-up)"
+        type: number
+        default: 0
 
 concurrency:
   group: daily-pipeline
@@ -62,7 +67,7 @@ jobs:
           SUPABASE_DB_USER_WRITER: ${{ secrets.SUPABASE_DB_USER_WRITER }}
           SUPABASE_DB_PASSWORD_WRITER: ${{ secrets.SUPABASE_DB_PASSWORD_WRITER }}
           SUPABASE_SSLMODE: require
-        run: python worker/run_daily.py
+        run: python worker/run_daily.py --backfill-news-days "${{ inputs.news_days || 0 }}"
 
       - name: Keep the raw responses 30 days
         if: always()

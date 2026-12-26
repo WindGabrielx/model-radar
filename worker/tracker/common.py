@@ -138,6 +138,19 @@ class RawStore:
                 log.warning("MongoDB unreachable, spooling raw locally: %s", self.error)
         self.spool_dir = ROOT / "data" / "raw_spool"
 
+    def iter_docs(self, collection: str, source: str):
+        """Raw documents of one collection/source: from MongoDB, or from the local spool files when MongoDB
+        is not used (GitHub Actions, or Atlas unreachable) — on GitHub that is exactly this run's raw."""
+        if self.mode == "mongo":
+            yield from self.db[collection].find({"source": source}, {"payload": 1, "_id": 0})
+            return
+        for f in sorted(self.spool_dir.glob(f"*_{collection}.jsonl")):
+            with open(f, encoding="utf-8") as fh:
+                for line in fh:
+                    doc = json.loads(line)
+                    if doc.get("source") == source:
+                        yield doc
+
     @staticmethod
     def collection_for(source: str) -> str:
         for prefix, coll in RAW_COLLECTION.items():
