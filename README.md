@@ -61,6 +61,16 @@ only and never touches the databases, so the dashboard stays read-only.
 
 ### Pipeline
 
+> **How it runs now (since 26 December 2026).** The daily pipeline runs automatically on **GitHub Actions**
+> (`.github/workflows/daily_pipeline.yml`, 10:00 Asia/Bangkok) and keeps the data in use in **Supabase only**.
+> **MongoDB Atlas** was the raw landing zone during development, used to learn raw-first pipeline design; GitHub runs
+> do not write to it. Instead, each run's raw responses are kept **30 days as a workflow artifact**, so a day can still
+> be reprocessed. n8n on the author's machine still works and still writes raw to MongoDB.
+> A quarterly clean-up (`supabase-retention`) trims old detail so the free 500 MB plan never fills up: comment text
+> after 90 days (scores stay), per-provider speed rows after 90 days (one day a week stays), DQ results and inventory
+> snapshots after 180 days. A DQ check warns at 400 MB, and a keep-alive query every 3 days stops the free project
+> from pausing.
+
 - Runs daily at **10:00 Asia/Bangkok** via n8n, with an **hourly catch-up until 22:00** if the machine was off at 10:00
   (the worker skips if today's full run already finished).
 - One n8n node per task, so a failure is visible per task and never blocks the others.

@@ -229,6 +229,7 @@ with right, st.container(border=True, height="stretch"):
 
 # ------------------------------------------------------------------ all data held by the system
 st.subheader(_('ข้อมูลทั้งหมดในระบบ'), icon=":material/database:")
+st.caption(":material/info: " + _('MongoDB Atlas เป็นที่เก็บข้อมูลดิบ (raw landing zone) ช่วงพัฒนา ใช้ศึกษาการออกแบบ pipeline แบบ raw-first · ตั้งแต่ 26 ธ.ค. 2026 pipeline รันอัตโนมัติทุกวันบน GitHub Actions และเก็บข้อมูลที่ใช้งานจริงใน Supabase เท่านั้น · ข้อมูลดิบของแต่ละรอบเก็บไว้ 30 วันเป็นไฟล์ (artifact) ใน GitHub Actions · ตัวเลข MongoDB ด้านล่างคือยอดที่นับได้ครั้งล่าสุด'))
 inv = data.data_inventory()
 if inv.empty:
     st.caption(_('ยังไม่มีสถิติ จะขึ้นหลังรอบถัดไป (เก็บในขั้นตอน 09 DQ)'))

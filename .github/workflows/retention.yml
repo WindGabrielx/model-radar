@@ -1,0 +1,50 @@
+# Quarterly Supabase clean-up (scripts/retention.py; CLAUDE.md §6.2, §10) so the free 500 MB plan never
+# fills up. Trims only old detail: comment text after 90 days (scores stay), per-provider endpoint rows
+# after 90 days (one day a week stays), DQ results and inventory snapshots after 180 days.
+# Run it by hand with dry_run = true to see the counts first; the DQ check `supabase_storage` warns at 400 MB.
+#
+# Secrets: SUPABASE_DB_HOST, SUPABASE_DB_PORT, SUPABASE_DB_NAME, SUPABASE_DB_USER_WRITER,
+# SUPABASE_DB_PASSWORD_WRITER.
+name: supabase-retention
+
+on:
+  schedule:
+    - cron: "0 4 1 1,4,7,10 *"   # 1 Jan, Apr, Jul, Oct, 04:00 UTC (11:00 Bangkok, after the daily run)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only count what would be removed"
+        type: boolean
+        default: true
+
+concurrency:
+  group: daily-pipeline          # never at the same time as the pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  trim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r worker/requirements.txt
+      - name: Trim old detail
+        env:
+          SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+          SUPABASE_DB_PORT: ${{ secrets.SUPABASE_DB_PORT }}
+          SUPABASE_DB_NAME: ${{ secrets.SUPABASE_DB_NAME }}
+          SUPABASE_DB_USER_WRITER: ${{ secrets.SUPABASE_DB_USER_WRITER }}
+          SUPABASE_DB_PASSWORD_WRITER: ${{ secrets.SUPABASE_DB_PASSWORD_WRITER }}
+          SUPABASE_SSLMODE: require
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python scripts/retention.py | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python scripts/retention.py --apply | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

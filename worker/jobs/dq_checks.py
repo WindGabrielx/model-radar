@@ -107,8 +107,17 @@ def run_dq(conn, run_id: str, extra: list[dict] | None = None, raw_mode: str = "
     add("steps_failed", "fail" if failed else "pass", ", ".join(failed) if failed else "all steps finished")
 
     # raw landing zone
-    add("raw_landing_zone", "pass" if raw_mode == "mongo" else "warn",
-        "MongoDB" if raw_mode == "mongo" else "MongoDB unreachable — raw spooled to data/raw_spool/; replay later")
+    if raw_mode == "artifact":
+        add("raw_landing_zone", "pass", "GitHub Actions run: raw kept 30 days as a workflow artifact (no MongoDB)")
+    else:
+        add("raw_landing_zone", "pass" if raw_mode == "mongo" else "warn",
+            "MongoDB" if raw_mode == "mongo" else "MongoDB unreachable — raw spooled to data/raw_spool/; replay later")
+
+    # storage: the free Supabase plan holds 500 MB; scripts/retention.py trims old detail (CLAUDE.md §6.2)
+    cur.execute("SELECT pg_database_size(current_database())")
+    mb = cur.fetchone()[0] / 1_048_576
+    add("supabase_storage", "warn" if mb >= 400 else "pass",
+        f"{mb:,.0f} MB of 500 MB" + (" — run the retention workflow now" if mb >= 400 else ""))
 
     # sentiment model changed without eval report
     # §11: the sentiment model in use must have an evaluation report (scripts/eval_sentiment.py → ops.model_eval)
@@ -195,6 +204,17 @@ def capture_inventory(conn, run_id: str, raw=None) -> int:
                 rows.append({"store": "mongodb", "object": coll,
                              "source": SOURCE_LABEL.get(g["_id"], g["_id"] or "unknown"),
                              "row_count": g["n"], "size_bytes": g["bytes"], "min_date": g["mn"], "max_date": g["mx"]})
+    elif raw is not None:
+        # no MongoDB this run (GitHub Actions): carry the last measured MongoDB counts forward, with their
+        # own captured_at, so the inventory keeps showing what Atlas still holds
+        cur.execute("""SELECT d.object, d.source, d.row_count, d.size_bytes, d.min_date, d.max_date, d.captured_at
+                       FROM ops.data_inventory d
+                       WHERE d.store = 'mongodb' AND d.run_id = (SELECT run_id FROM ops.data_inventory
+                                                                 WHERE store = 'mongodb'
+                                                                 ORDER BY captured_at DESC LIMIT 1)""")
+        for obj, src, n, size, dmin, dmax, cap in cur.fetchall():
+            rows.append({"store": "mongodb", "object": obj, "source": src, "row_count": n, "size_bytes": size,
+                         "min_date": dmin, "max_date": dmax, "captured_at": cap})
     # several raw sources map to one label (e.g. 5 lifecycle pages) → merge them under the PK
     merged: dict[tuple, dict] = {}
     for r in rows:

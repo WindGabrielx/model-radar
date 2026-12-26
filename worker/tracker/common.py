@@ -120,7 +120,11 @@ class RawStore:
         self.db = None
         self.mode = "spool"
         self.error: str | None = None
-        uri = env("MONGODB_URI")
+        # RAW_STORE=artifact (GitHub Actions runs): no MongoDB; raw goes to data/raw_spool/ and the workflow
+        # uploads that folder as a 30-day artifact (CLAUDE.md §3, §10).
+        if env("RAW_STORE") == "artifact":
+            self.mode = "artifact"
+        uri = None if self.mode == "artifact" else env("MONGODB_URI")
         if uri:
             try:
                 from pymongo import MongoClient

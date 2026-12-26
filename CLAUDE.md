@@ -63,7 +63,7 @@ Read this file fully before changing anything in this repository. It is the sour
 ```
 
 Principles:
-- **Raw first.** Store every API response in MongoDB before transforming, so any day can be reprocessed.
+- **Raw first.** Store every API response in MongoDB before transforming, so any day can be reprocessed. Exception (decided 2026-12-26): runs on GitHub Actions (`RAW_STORE=artifact`) do not use MongoDB; their raw responses are spooled to `data/raw_spool/` and uploaded as a 30-day workflow artifact. Runs from n8n on the author's machine still write to MongoDB.
 - **Idempotent.** Every Supabase write is `INSERT … ON CONFLICT DO UPDATE` on natural keys. Re-running a day never duplicates.
 - **Snapshots are history.** APIs return only the current state. A missed day is a permanent gap for snapshot data — log it in `ops.pipeline_run_log`.
 - **Business logic lives in SQL views and the worker**, not in Streamlit or n8n Code nodes.
@@ -195,6 +195,8 @@ Schemas — never use `public` (exposed by Supabase's REST API):
 | `core` | dimensions, facts, ML outputs | n8n, worker |
 | `ops` | run log, DQ results, page hashes | n8n, worker |
 | `mart` | views for Streamlit | migrations only |
+
+Retention (free plan = 500 MB; `scripts/retention.py`, workflow `supabase-retention`, quarterly): comment `excerpt` set to NULL after 90 days (rows and sentiment scores stay); `core.fact_endpoint_daily` older than 90 days keeps Mondays only; `ops.dq_check_result` and `ops.data_inventory` older than 180 days are deleted. Everything else is kept. DQ `supabase_storage` warns at 400 MB.
 
 Read-only role for Streamlit:
 ```sql
@@ -339,6 +341,8 @@ volumes:
 | `08_lifecycle_pages` | via master | fetch 5 pages → hash → parse only if changed → `fact_lifecycle_event` |
 | `09_dq_checks` | via master | §11 checks → `ops.dq_check_result` |
 | worker job | daily 10:45 | vendor matching, sentiment/ABSA on new comments, alias mapping, value scores |
+| `daily-pipeline` (GitHub Actions, `.github/workflows/daily_pipeline.yml`) | daily 10:00 | `python worker/run_daily.py` with `RAW_STORE=artifact`: all steps + DQ, Supabase only, raw uploaded as a 30-day artifact. Secrets: `OPENROUTER_API_KEY`, `SUPABASE_DB_HOST/PORT/NAME`, `SUPABASE_DB_USER_WRITER`, `SUPABASE_DB_PASSWORD_WRITER`. Loads are idempotent, so an n8n run on the same day is harmless |
+| `supabase-retention` (GitHub Actions) | quarterly, 1 Jan/Apr/Jul/Oct 11:00 | `scripts/retention.py --apply` (§6.2); by hand with `dry_run` to only count |
 | `supabase_keepalive` (GitHub Actions, `.github/workflows/`) | every 3 days 09:17 | one read-only query as `streamlit_ro` so the free Supabase project does not pause when the pipeline has not run; warns if the latest run is ≥ 5 days old; re-enables itself so GitHub's 60-day idle rule does not stop the schedule. Secrets: the five `SUPABASE_DB_*` reader values |
 
 Every external call: retry 3× with exponential backoff, honour `Retry-After`. A failed source marks the run `partial` and never blocks the others. Export workflows to `n8n/workflows/*.json` after each change and check exports for secrets before committing.
@@ -359,6 +363,7 @@ Every external call: retry 3× with exponential backoff, honour `Retry-After`. A
 | Raw document count = rows loaded for the run | warn |
 | Sentiment model version changed without a new eval report | warn |
 | Model shut down by its vendor but still listed on OpenRouter, or shutting down within 14 days (`model_status`) | warn (listed; already hidden in the UI) |
+| Supabase database ≥ 400 MB of the free plan's 500 MB (`supabase_storage`) | warn (run `supabase-retention`) |
 
 ---
 
