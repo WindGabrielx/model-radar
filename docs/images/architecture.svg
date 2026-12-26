@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 950" width="1200" height="950" font-family="Segoe UI, Inter, Helvetica Neue, Arial, sans-serif">
-  <title>Model Radar architecture: public data sources, n8n schedule, Python worker, MongoDB raw zone, Supabase PostgreSQL, NLP and analytics, Streamlit dashboard</title>
+  <title>Model Radar architecture: public data sources, GitHub Actions schedule (n8n locally), Python worker, raw landing zone (GitHub artifacts; MongoDB during development), Supabase PostgreSQL with quarterly retention, NLP and analytics, Streamlit dashboard</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#0b1222"/>
@@ -86,20 +86,20 @@
     <circle cx="130" cy="328" r="6"/><circle cx="156" cy="328" r="6"/><circle cx="184" cy="316" r="6"/><circle cx="184" cy="340" r="6"/>
     <path d="M136 328 H150 M162 326 L178 318 M162 330 L178 338"/>
   </g>
-  <text x="204" y="335" font-size="24" font-weight="700" fill="#fdba74">n8n</text>
-  <text x="256" y="333" font-size="14" fill="#e2e8f0">Orchestration (Docker)</text>
-  <text x="124" y="366" font-size="12.5" fill="#cbd5e1">Daily 10:00 Bangkok · hourly catch-up to 22:00</text>
-  <text x="124" y="383" font-size="12.5" fill="#cbd5e1">One node per task · retries · alert on DQ fail</text>
+  <text x="204" y="335" font-size="22" font-weight="700" fill="#fdba74">GitHub Actions</text>
+  <text x="372" y="333" font-size="14" fill="#e2e8f0">Orchestration</text>
+  <text x="124" y="366" font-size="12.5" fill="#cbd5e1">Daily 10:00 Bangkok · quarterly clean-up · keep-alive</text>
+  <text x="124" y="383" font-size="12.5" fill="#cbd5e1">n8n (Docker, local) can run the same steps</text>
 
   <path d="M470 342 H538" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-  <text x="504" y="333" text-anchor="middle" font-size="12" fill="#94a3b8">HTTP /run</text>
+  <text x="504" y="333" text-anchor="middle" font-size="12" fill="#94a3b8">run_daily</text>
 
   <rect x="540" y="290" width="560" height="104" rx="18" fill="none" stroke="#eab308" stroke-width="3" opacity="0.5" filter="url(#glow)"/>
   <rect x="540" y="290" width="560" height="104" rx="18" fill="#eab308" fill-opacity="0.06" stroke="#facc15" stroke-width="1.5"/>
   <rect x="566" y="312" width="40" height="30" rx="6" fill="none" stroke="#fde047" stroke-width="2"/>
   <path d="M573 322 l6 5 -6 5 M583 333 h12" stroke="#fde047" stroke-width="2" fill="none"/>
   <text x="620" y="335" font-size="22" font-weight="700" fill="#fde047">Python worker</text>
-  <text x="790" y="333" font-size="14" fill="#e2e8f0">ingestion &amp; ML jobs (Docker)</text>
+  <text x="790" y="333" font-size="14" fill="#e2e8f0">ingestion &amp; ML jobs</text>
   <text x="566" y="366" font-size="12.5" fill="#cbd5e1">Fetch · parse · map model IDs · upsert (idempotent) · back-fill missed days</text>
   <text x="566" y="383" font-size="12.5" fill="#cbd5e1">Retry with backoff · honour rate limits · log every run</text>
 
@@ -112,18 +112,20 @@
   <!-- ============ 3. Stores ============ -->
   <rect x="100" y="450" width="480" height="100" rx="18" fill="none" stroke="#22c55e" stroke-width="3" opacity="0.5" filter="url(#glow)"/>
   <rect x="100" y="450" width="480" height="100" rx="18" fill="#22c55e" fill-opacity="0.06" stroke="#4ade80" stroke-width="1.5"/>
-  <path d="M146 468 C164 488 166 512 148 534 C130 512 130 488 146 468 z" fill="#22c55e" opacity="0.9"/>
-  <path d="M147 476 V540" stroke="#bbf7d0" stroke-width="1.5"/>
-  <text x="182" y="492" font-size="22" font-weight="700" fill="#86efac">MongoDB Atlas</text>
-  <text x="182" y="515" font-size="13.5" fill="#e2e8f0">Raw landing zone</text>
-  <text x="182" y="535" font-size="12.5" fill="#cbd5e1">raw_* collections · any day can be reprocessed</text>
+  <g stroke="#86efac" stroke-width="2.2" fill="none" stroke-linejoin="round">
+    <rect x="126" y="472" width="40" height="12" rx="2"/>
+    <path d="M130 484 V528 H162 V484 M140 496 H152"/>
+  </g>
+  <text x="182" y="490" font-size="22" font-weight="700" fill="#86efac">Raw landing zone</text>
+  <text x="182" y="513" font-size="13" fill="#e2e8f0">GitHub artifacts, 30 days · any day can be reprocessed</text>
+  <text x="182" y="533" font-size="12.5" fill="#cbd5e1">MongoDB Atlas: during development (n8n runs)</text>
 
   <rect x="620" y="450" width="480" height="100" rx="18" fill="none" stroke="#10b981" stroke-width="3" opacity="0.5" filter="url(#glow)"/>
   <rect x="620" y="450" width="480" height="100" rx="18" fill="#10b981" fill-opacity="0.06" stroke="#34d399" stroke-width="1.5"/>
   <path d="M672 466 L648 504 H668 L660 536 L688 494 H668 z" fill="#34d399"/>
   <text x="704" y="492" font-size="22" font-weight="700" fill="#6ee7b7">Supabase PostgreSQL</text>
   <text x="704" y="515" font-size="13.5" fill="#e2e8f0">Modelled storage + SQL metrics</text>
-  <text x="704" y="535" font-size="12.5" fill="#cbd5e1">core (facts) · ops (runs, DQ) · mart (views)</text>
+  <text x="704" y="535" font-size="12.5" fill="#cbd5e1">core · ops · mart views · quarterly retention, free 500 MB</text>
 
   <!-- stores <-> analytics -->
   <path d="M340 550 V604" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
@@ -137,7 +139,7 @@
   <polyline points="128,682 148,660 168,672 194,640" fill="none" stroke="#93c5fd" stroke-width="2.5" stroke-linejoin="round"/>
   <g fill="#93c5fd"><circle cx="128" cy="682" r="4"/><circle cx="148" cy="660" r="4"/><circle cx="168" cy="672" r="4"/><circle cx="194" cy="640" r="4"/></g>
   <text x="222" y="648" font-size="22" font-weight="700" fill="#93c5fd">NLP &amp; analytics</text>
-  <text x="222" y="674" font-size="13" fill="#e2e8f0">Sentiment + aspects (RoBERTa, runs locally on CPU) · intent rules · vendor matching</text>
+  <text x="222" y="674" font-size="13" fill="#e2e8f0">Sentiment + aspects (open RoBERTa model on CPU, no paid calls) · intent rules · vendor matching</text>
   <text x="222" y="694" font-size="13" fill="#e2e8f0">Reference price · blended price · value score · price-change events · data-quality checks</text>
   <g fill="#60a5fa"><rect x="1032" y="664" width="12" height="28" rx="2"/><rect x="1050" y="648" width="12" height="44" rx="2"/><rect x="1068" y="634" width="12" height="58" rx="2" fill="#93c5fd"/></g>
 
@@ -151,7 +153,7 @@
   <path d="M126 808 L146 790 L158 806 L170 790 L190 808 L158 826 z" fill="#f87171"/>
   <text x="204" y="808" font-size="24" font-weight="700" fill="#e9d5ff">Streamlit</text>
   <text x="126" y="842" font-size="13.5" fill="#e2e8f0">Dashboard · Thai / English</text>
-  <text x="126" y="862" font-size="12.5" fill="#cbd5e1">6 pages · provenance on every number</text>
+  <text x="126" y="862" font-size="12.5" fill="#cbd5e1">7 pages · provenance on every number</text>
   <line x1="438" y1="772" x2="438" y2="872" stroke="#6b21a8" stroke-width="1.5"/>
 
   <!-- mini panels -->
